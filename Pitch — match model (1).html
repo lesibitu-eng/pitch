@@ -1,0 +1,1520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pitch">
+<title>Pitch — match model</title>
+<style>
+/* ==========================================================================
+   1. GITHUB-DARK THEME & MOBILE-FIRST RESET
+   ========================================================================== */
+:root{
+  --bg:#0d1117;
+  --pan:#161b22;
+  --pan-alt:#1c2128;
+  --bd:#30363d;
+  --tx:#e6edf3;
+  --dim:#8b949e;
+  --acc:#3fb950;
+  --warn:#d29922;
+  --bad:#f85149;
+  --blu:#58a6ff;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{
+  margin:0;
+  background:var(--bg);
+  color:var(--tx);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
+  min-height:100vh;
+  overflow-x:hidden;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+
+/* Sticky Header */
+header{
+  border-bottom:1px solid var(--bd);
+  padding:10px 14px;
+  display:flex;
+  gap:8px;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  position:sticky;
+  top:0;
+  background:rgba(13,17,23,.95);
+  backdrop-filter:blur(10px);
+  z-index:30;
+}
+.brand{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.2px}
+h1 span{color:var(--dim);font-weight:400;font-size:13px}
+.updated-pill{
+  font-family:var(--mono);
+  font-size:10.5px;
+  color:var(--dim);
+  background:var(--pan);
+  border:1px solid var(--bd);
+  border-radius:99px;
+  padding:2px 8px;
+}
+.header-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+nav{display:flex;gap:5px}
+
+button{
+  background:var(--pan);
+  color:var(--tx);
+  border:1px solid var(--bd);
+  border-radius:8px;
+  padding:7px 11px;
+  font:inherit;
+  font-size:13px;
+  font-weight:500;
+  cursor:pointer;
+  transition:border-color .15s,background .15s,opacity .15s;
+}
+button:hover:not(:disabled){border-color:var(--dim)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.on{background:var(--blu);border-color:var(--blu);color:#04121f;font-weight:700}
+button.go{background:var(--acc);border-color:var(--acc);color:#041e0a;font-weight:700}
+button.danger{border-color:rgba(248,81,73,.5);color:var(--bad)}
+button.danger:hover:not(:disabled){background:rgba(248,81,73,.12);border-color:var(--bad)}
+button.btn-sm{padding:5px 9px;font-size:12px;border-radius:7px}
+
+main{padding:14px;max-width:1080px;margin:0 auto}
+section{display:none}
+section.on{display:block}
+
+/* Form Controls */
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.field{display:flex;flex-direction:column;gap:3px}
+label{
+  display:block;
+  font-size:10.5px;
+  color:var(--dim);
+  text-transform:uppercase;
+  letter-spacing:.5px;
+  font-weight:600;
+}
+input,select{
+  background:var(--pan);
+  color:var(--tx);
+  border:1px solid var(--bd);
+  border-radius:8px;
+  padding:7px 9px;
+  font:inherit;
+  font-size:13px;
+  outline:none;
+}
+input:focus,select:focus{border-color:var(--blu)}
+input[type=number]{width:84px;font-family:var(--mono)}
+
+/* ==========================================================================
+   2. HIGH-VISIBILITY ANIMATED LOADING BAR
+   ========================================================================== */
+.loader-box{
+  background:var(--pan);
+  border:1px solid var(--bd);
+  border-radius:10px;
+  padding:11px 12px;
+  margin:0 0 14px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.loader-box[hidden]{display:none}
+.loader-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.loader-left{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  flex:1;
+}
+.spinner{
+  width:15px;
+  height:15px;
+  border:2px solid rgba(88,166,255,.25);
+  border-top-color:var(--acc);
+  border-right-color:var(--blu);
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+  flex-shrink:0;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-msg{
+  font-size:12.5px;
+  color:var(--tx);
+  font-weight:500;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.loader-right{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-shrink:0;
+}
+.loader-pct{
+  font-family:var(--mono);
+  font-size:12px;
+  color:var(--blu);
+  font-weight:700;
+}
+.loader-time{
+  font-family:var(--mono);
+  font-size:11.5px;
+  color:var(--dim);
+}
+.pbar-track{
+  width:100%;
+  height:10px;
+  background:var(--bg);
+  border:1px solid var(--bd);
+  border-radius:99px;
+  overflow:hidden;
+}
+.pbar-fill{
+  height:100%;
+  width:0%;
+  border-radius:99px;
+  background:linear-gradient(90deg,var(--acc),var(--blu));
+  transition:width .18s ease;
+  position:relative;
+  overflow:hidden;
+}
+.pbar-fill::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background-image:repeating-linear-gradient(
+    -45deg,
+    rgba(255,255,255,.24) 0px,
+    rgba(255,255,255,.24) 8px,
+    transparent 8px,
+    transparent 16px
+  );
+  background-size:22.6px 22.6px;
+  animation:shimmer .75s linear infinite;
+}
+@keyframes shimmer{
+  from{background-position:0 0}
+  to{background-position:22.6px 0}
+}
+
+/* ==========================================================================
+   3. SETUP CARD, FIXTURE CARDS & +EV CALCULATOR
+   ========================================================================== */
+.card{
+  background:var(--pan);
+  border:1px solid var(--bd);
+  border-radius:10px;
+  padding:12px;
+  margin-bottom:10px;
+}
+.setup-card{
+  background:rgba(210,153,34,.08);
+  border:1px solid rgba(210,153,34,.45);
+  border-radius:10px;
+  padding:14px;
+  margin-bottom:14px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.setup-card[hidden]{display:none}
+.setup-card h3{margin:0;font-size:14px;color:var(--warn)}
+.setup-card p{margin:0;font-size:13px;color:var(--tx)}
+
+.mt{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:10px;
+  margin-bottom:8px;
+  flex-wrap:wrap;
+}
+.tm{font-weight:700;font-size:14.5px}
+.when{font-size:11.5px;color:var(--dim)}
+.xg-pill{
+  font-family:var(--mono);
+  font-size:11.5px;
+  color:var(--blu);
+  background:rgba(88,166,255,.1);
+  border:1px solid rgba(88,166,255,.32);
+  border-radius:99px;
+  padding:2px 9px;
+  white-space:nowrap;
+}
+
+.bar{
+  height:7px;
+  border-radius:4px;
+  background:var(--bd);
+  overflow:hidden;
+  display:flex;
+  margin:8px 0;
+}
+.bar i{display:block;height:100%}
+
+.probs-grid{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:6px;
+  margin-top:6px;
+}
+@media(max-width:600px){
+  .probs-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.pbox{
+  background:var(--bg);
+  border:1px solid var(--bd);
+  border-radius:8px;
+  padding:6px 8px;
+  display:flex;
+  flex-direction:column;
+  gap:1px;
+}
+.pbox .pl{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px}
+.pbox .pv{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--tx)}
+.pbox .po{font-family:var(--mono);font-size:11px;color:var(--dim)}
+
+.cs{
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  align-items:center;
+  font-size:11.5px;
+  color:var(--dim);
+  margin-top:9px;
+}
+.cs-chip{
+  background:var(--bg);
+  border:1px solid var(--bd);
+  border-radius:99px;
+  padding:2px 8px;
+  font-family:var(--mono);
+  font-size:11px;
+}
+.cs-chip b{color:var(--tx);margin-right:3px}
+
+/* Expandable +EV Check */
+details.ev-details{
+  margin-top:10px;
+  padding-top:8px;
+  border-top:1px dashed var(--bd);
+}
+details.ev-details summary{
+  font-size:12px;
+  font-weight:600;
+  color:var(--blu);
+  cursor:pointer;
+  user-select:none;
+  list-style:none;
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+}
+details.ev-details summary::-webkit-details-marker{display:none}
+.ev-body{
+  margin-top:8px;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  font-size:12px;
+}
+.ev-body select,.ev-body input{padding:5px 7px;font-size:12px}
+.ev-body input{width:78px;font-family:var(--mono)}
+.ev-out{
+  display:inline-flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+  font-family:var(--mono);
+  font-size:12px;
+}
+.tag{
+  display:inline-block;
+  font-size:10.5px;
+  font-weight:700;
+  padding:2px 7px;
+  border-radius:99px;
+  border:1px solid var(--bd);
+  color:var(--dim);
+}
+.tag.ev{color:var(--acc);border-color:rgba(63,185,80,.5);background:rgba(63,185,80,.12)}
+.tag.bad{color:var(--bad);border-color:rgba(248,81,73,.5);background:rgba(248,81,73,.12)}
+
+/* ==========================================================================
+   4. KPIs, TABLES & AUDITABLE PRE-MATCH FORM
+   ========================================================================== */
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+  gap:9px;
+  margin-bottom:12px;
+}
+.kv{
+  background:var(--pan);
+  border:1px solid var(--bd);
+  border-radius:10px;
+  padding:10px;
+}
+.kv div:first-child{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px}
+.kv div:last-child{font-family:var(--mono);font-size:18px;font-weight:700;margin-top:3px}
+
+.table-wrap{width:100%;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}
+th{color:var(--dim);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px}
+.mono{font-family:var(--mono)}
+.hit{color:var(--acc);font-weight:700}
+.miss{color:var(--bad);font-weight:700}
+
+/* Clickable Audit Rows */
+tr.bt-row{cursor:pointer;transition:background .12s}
+tr.bt-row:hover{background:rgba(88,166,255,.06)}
+tr.audit-row{background:var(--bg)}
+tr.audit-row[hidden]{display:none}
+.audit-box{
+  padding:8px 6px;
+  white-space:normal;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+@media(max-width:600px){
+  .audit-box{grid-template-columns:1fr}
+}
+.audit-col{
+  background:var(--pan);
+  border:1px solid var(--bd);
+  border-radius:8px;
+  padding:8px 10px;
+}
+.audit-col h4{
+  margin:0 0 6px;
+  font-size:11px;
+  color:var(--blu);
+  text-transform:uppercase;
+  letter-spacing:.4px;
+}
+.audit-list{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  font-family:var(--mono);
+  font-size:11px;
+}
+.audit-item{
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  color:var(--dim);
+}
+.audit-item b{color:var(--tx)}
+
+.note{font-size:12px;color:var(--dim);margin:8px 0}
+.note b{color:var(--warn)}
+.empty{
+  color:var(--dim);
+  padding:26px 14px;
+  text-align:center;
+  border:1px dashed var(--bd);
+  border-radius:10px;
+  font-size:13px;
+}
+.err{color:var(--warn);font-size:12px}
+
+.toast{
+  position:fixed;
+  bottom:18px;
+  left:50%;
+  transform:translateX(-50%) translateY(70px);
+  background:var(--pan);
+  color:var(--tx);
+  border:1px solid var(--acc);
+  border-radius:99px;
+  padding:8px 16px;
+  font-size:12.5px;
+  font-weight:600;
+  opacity:0;
+  pointer-events:none;
+  transition:transform .2s,opacity .2s;
+  z-index:60;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);
+}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Pitch <span>— match model</span></h1>
+    <span class="updated-pill" id="hdrUpdated">Not loaded</span>
+  </div>
+  <div class="header-right">
+    <button class="btn-sm" id="hdrReload" type="button">↻ Reload</button>
+    <nav>
+      <button class="on" data-tab="fx" type="button">Fixtures</button>
+      <button data-tab="bt" type="button">Backtest</button>
+      <button data-tab="dt" type="button">Data</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- GLOBAL DATA.JSON LOADER -->
+  <div id="globalLoader" class="loader-box" hidden>
+    <div class="loader-top">
+      <div class="loader-left">
+        <span class="spinner"></span>
+        <span class="loader-msg" id="globalMsg">Downloading data.json...</span>
+      </div>
+      <div class="loader-right">
+        <span class="loader-pct" id="globalPct">0%</span>
+        <span class="loader-time" id="globalTime">0.0s</span>
+      </div>
+    </div>
+    <div class="pbar-track"><div class="pbar-fill" id="globalBar"></div></div>
+  </div>
+
+  <!-- FRIENDLY SETUP CARD IF DATA.JSON IS MISSING -->
+  <div id="setupCard" class="setup-card" hidden>
+    <h3>data.json not found yet</h3>
+    <p>Go to <b>GitHub → Actions → Update Pitch Data → Run workflow</b>, wait ~45s for the green checkmark, then tap <b>Reload</b> below.</p>
+    <div>
+      <button class="go btn-sm" id="setupReload" type="button">↻ Reload data.json</button>
+    </div>
+  </div>
+
+  <!-- ==================== FIXTURES TAB ==================== -->
+  <section id="fx" class="on">
+    <div class="row">
+      <div class="field"><label for="fxL">League</label><select id="fxL"></select></div>
+      <div class="field"><label for="fxA">From</label><input type="date" id="fxA"></div>
+      <div class="field"><label for="fxB">To</label><input type="date" id="fxB"></div>
+      <button class="go" id="fxGo" type="button">Load</button>
+    </div>
+    <p class="note">Instant local fit from <code>data.json</code> using a <b>400-day</b> window. Teams need at least <b>5 prior matches</b> to be rated.</p>
+    <div id="fxOut"></div>
+  </section>
+
+  <!-- ==================== BACKTEST TAB ==================== -->
+  <section id="bt">
+    <div class="row">
+      <div class="field"><label for="btL">League</label><select id="btL"></select></div>
+      <div class="field"><label for="btA">From</label><input type="date" id="btA"></div>
+      <div class="field"><label for="btB">To</label><input type="date" id="btB"></div>
+      <div class="field"><label for="btW">Window (days)</label><input type="number" id="btW" value="400" min="60" max="1200" step="20"></div>
+      <div class="field"><label for="btT">Fair Thr %</label><input type="number" id="btT" value="55" min="30" max="90"></div>
+      <div class="field"><label for="btE">Min Edge %</label><input type="number" id="btE" value="5" min="0" max="30"></div>
+      <button class="go" id="btGo" type="button">Run</button>
+    </div>
+    <p class="note">Strict blind backtest (<code>m.t &lt; target.t</code>). Tap any match row in the results table to inspect the <b>exact last 5 pre-match games</b> used for both teams.</p>
+
+    <!-- BACKTEST ANIMATED LOADER -->
+    <div id="btLoader" class="loader-box" hidden>
+      <div class="loader-top">
+        <div class="loader-left">
+          <span class="spinner"></span>
+          <span class="loader-msg" id="btMsg">Running blind backtest...</span>
+        </div>
+        <div class="loader-right">
+          <span class="loader-pct" id="btPct">0%</span>
+          <span class="loader-time" id="btTime">0.0s</span>
+          <button class="danger btn-sm" id="btCancel" type="button">Cancel</button>
+        </div>
+      </div>
+      <div class="pbar-track"><div class="pbar-fill" id="btBar"></div></div>
+    </div>
+
+    <div id="btOut"></div>
+  </section>
+
+  <!-- ==================== DATA TAB ==================== -->
+  <section id="dt">
+    <div class="grid">
+      <div class="kv"><div>Last updated</div><div id="dUpdated" style="font-size:13px">—</div></div>
+      <div class="kv"><div>Leagues</div><div id="dLeagues">0</div></div>
+      <div class="kv"><div>Total matches</div><div id="dMatches">0</div></div>
+      <div class="kv"><div>Closing odds</div><div id="dOdds">0</div></div>
+    </div>
+    <div class="row">
+      <button class="go" id="dReload" type="button">↻ Reload data.json</button>
+    </div>
+    <div class="card">
+      <strong>Per-League Summary</strong>
+      <div class="table-wrap" id="dTable"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+"use strict";
+
+/* ==========================================================================
+   1. CONSTANTS & IN-MEMORY STORE
+   ========================================================================== */
+const MAXG = 8;
+const ITER = 14;
+const XI = 0.42;       // Yearly time decay
+const SHRINK = 7;      // Bayesian shrinkage toward 1.0
+const MINP = 5;        // Minimum prior matches per team
+const ELOK = 20;
+const HOME = 65;       // Home advantage in Elo points
+const BLEND = 0.75;    // 75% Dixon-Coles Poisson + 25% Elo
+const DAY_MS = 864e5;
+
+let store = {
+  loaded: false,
+  updated: null,
+  meta: {},
+  leagues: {},
+  odds: {}
+};
+
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const isoDate = ms => new Date(ms).toISOString().slice(0, 10);
+
+function showToast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+/* ==========================================================================
+   2. ANIMATED LOADER CONTROLLER (LIVE % + ELAPSED TIMER + OPTIONAL CANCEL)
+   ========================================================================== */
+function createLoader(prefix, hasCancel = false) {
+  const box = $(`#${prefix}Loader`);
+  const msgEl = $(`#${prefix}Msg`);
+  const pctEl = $(`#${prefix}Pct`);
+  const timeEl = $(`#${prefix}Time`);
+  const barEl = $(`#${prefix}Bar`);
+  const cancelBtn = hasCancel ? $(`#${prefix}Cancel`) : null;
+
+  let startTime = 0;
+  let timerId = null;
+  let controller = null;
+
+  function start(initialMsg) {
+    if (controller) controller.abort();
+    controller = new AbortController();
+    startTime = performance.now();
+    box.hidden = false;
+    msgEl.textContent = initialMsg || "Loading...";
+    pctEl.textContent = "0%";
+    timeEl.textContent = "0.0s";
+    barEl.style.width = "3%";
+
+    clearInterval(timerId);
+    timerId = setInterval(() => {
+      const sec = (performance.now() - startTime) / 1000;
+      timeEl.textContent = `${sec.toFixed(1)}s`;
+    }, 100);
+
+    if (cancelBtn) {
+      cancelBtn.onclick = () => {
+        if (controller) controller.abort();
+        msgEl.textContent = "Cancelling...";
+      };
+    }
+    return controller.signal;
+  }
+
+  function update(pct, msg) {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    pctEl.textContent = `${clamped}%`;
+    barEl.style.width = `${Math.max(3, clamped)}%`;
+    if (msg) msgEl.textContent = msg;
+  }
+
+  function stop() {
+    clearInterval(timerId);
+    box.hidden = true;
+    controller = null;
+  }
+
+  return { start, update, stop };
+}
+
+const globalLoader = createLoader("global", false);
+const btLoader = createLoader("bt", true);
+
+/* ==========================================================================
+   3. STREAMING DATA.JSON LOADER (ZERO ESPN CORS CALLS)
+   ========================================================================== */
+async function loadDataJson(bustCache = false) {
+  $("#setupCard").hidden = true;
+  $("#hdrReload").disabled = true;
+  $("#dReload").disabled = true;
+
+  const signal = globalLoader.start("Downloading data.json...");
+  let fakeInterval = null;
+
+  try {
+    const url = bustCache ? `./data.json?t=${Date.now()}` : "./data.json";
+    const res = await fetch(url, { cache: "no-store", signal });
+    if (!res.ok) {
+      throw new Error(res.status === 404 ? "404" : `HTTP ${res.status}`);
+    }
+
+    const totalBytes = parseInt(res.headers.get("Content-Length") || "0", 10);
+    let rawText = "";
+
+    if (res.body && totalBytes > 0) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let received = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        received += value.length;
+        rawText += decoder.decode(value, { stream: true });
+        const pct = Math.min(92, (received / totalBytes) * 92);
+        globalLoader.update(pct, `Downloading data.json... ${(received / 1024).toFixed(0)} / ${(totalBytes / 1024).toFixed(0)} KB`);
+      }
+      rawText += decoder.decode();
+    } else {
+      // Smooth indeterminate ramp if Content-Length is omitted (e.g. gzipped)
+      let fakePct = 10;
+      fakeInterval = setInterval(() => {
+        fakePct = Math.min(85, fakePct + (88 - fakePct) * 0.18);
+        globalLoader.update(fakePct, "Downloading data.json...");
+      }, 120);
+      rawText = await res.text();
+      clearInterval(fakeInterval);
+    }
+
+    globalLoader.update(95, "Parsing match history & closing odds...");
+    await sleep(0);
+    const json = JSON.parse(rawText);
+
+    // Normalize & sort each league's matches chronologically
+    const leagues = {};
+    for (const [slug, arr] of Object.entries(json.leagues || {})) {
+      leagues[slug] = (arr || []).slice().sort((a, b) => a.t - b.t);
+    }
+
+    store = {
+      loaded: true,
+      updated: json.updated || null,
+      meta: json.meta || {},
+      leagues,
+      odds: json.odds || {}
+    };
+
+    // Ensure every league key has a display label
+    for (const slug of Object.keys(leagues)) {
+      if (!store.meta[slug]) store.meta[slug] = slug;
+    }
+
+    globalLoader.update(100, "Ready!");
+    updateHeaderTimestamp();
+    populateLeagueSelects();
+    renderDataTab();
+    renderFixtures();
+    showToast("data.json loaded");
+  } catch (err) {
+    clearInterval(fakeInterval);
+    store.loaded = false;
+    $("#setupCard").hidden = false;
+    $("#hdrUpdated").textContent = "Missing data.json";
+    $("#fxOut").innerHTML = "";
+    $("#btOut").innerHTML = "";
+    renderDataTab();
+  } finally {
+    globalLoader.stop();
+    $("#hdrReload").disabled = false;
+    $("#dReload").disabled = false;
+  }
+}
+
+function updateHeaderTimestamp() {
+  if (!store.updated) {
+    $("#hdrUpdated").textContent = "Loaded";
+    return;
+  }
+  const dt = new Date(store.updated);
+  const label = isNaN(dt) ? store.updated : dt.toLocaleString(undefined, {
+    month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+  $("#hdrUpdated").textContent = `Updated ${label}`;
+}
+
+function populateLeagueSelects() {
+  const prevFx = $("#fxL").value;
+  const prevBt = $("#btL").value;
+
+  const entries = Object.keys(store.leagues)
+    .map(slug => ({
+      slug,
+      name: store.meta[slug] || slug,
+      count: (store.leagues[slug] || []).length
+    }))
+    .filter(x => x.count > 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const html = entries.map(x =>
+    `<option value="${esc(x.slug)}">${esc(x.name)} (${x.count})</option>`
+  ).join("");
+
+  $("#fxL").innerHTML = html || `<option value="">No leagues</option>`;
+  $("#btL").innerHTML = html || `<option value="">No leagues</option>`;
+
+  if (prevFx && store.leagues[prevFx]) $("#fxL").value = prevFx;
+  else if (store.leagues["eng.1"]) $("#fxL").value = "eng.1";
+
+  if (prevBt && store.leagues[prevBt]) $("#btL").value = prevBt;
+  else if (store.leagues["eng.1"]) $("#btL").value = "eng.1";
+}
+
+/* ==========================================================================
+   4. FIXED DIXON-COLES POISSON MLE + ELO ENGINE
+   ========================================================================== */
+const FACT = [1];
+for (let i = 1; i <= MAXG; i++) FACT[i] = FACT[i - 1] * i;
+
+function dcTau(x, y, lam, mu, rho) {
+  if (x === 0 && y === 0) return 1 - lam * mu * rho;
+  if (x === 0 && y === 1) return 1 + lam * rho;
+  if (x === 1 && y === 0) return 1 + mu * rho;
+  if (x === 1 && y === 1) return 1 - rho;
+  return 1;
+}
+
+/**
+ * Fits Dixon-Coles Poisson MLE + Elo strictly on completed matches before `asOf`.
+ * Returns { T: Map<teamId, {a, d, n}>, adv, baseRate, rho, elo } or null.
+ */
+function fit(matches, asOf, windowDays) {
+  const cutoff = asOf - windowDays * DAY_MS;
+  const use = [];
+  for (let i = 0; i < matches.length; i++) {
+    const m = matches[i];
+    if (m.done && m.t < asOf && m.t >= cutoff && m.hs !== null && m.as !== null) {
+      use.push(m);
+    }
+  }
+  if (use.length < 10) return null;
+
+  const idToIdx = new Map();
+  const idxToId = [];
+  const T = [];
+  const ensure = id => {
+    if (!idToIdx.has(id)) {
+      idToIdx.set(id, T.length);
+      idxToId.push(id);
+      T.push({ a: 1, d: 1, n: 0 });
+    }
+    return idToIdx.get(id);
+  };
+
+  const nM = use.length;
+  const H = new Int32Array(nM);
+  const A = new Int32Array(nM);
+  const HG = new Float64Array(nM);
+  const AG = new Float64Array(nM);
+  const W = new Float64Array(nM);
+
+  for (let k = 0; k < nM; k++) {
+    const m = use[k];
+    const hi = ensure(m.h.id);
+    const ai = ensure(m.a.id);
+    H[k] = hi;
+    A[k] = ai;
+    HG[k] = m.hs;
+    AG[k] = m.as;
+    // Yearly time decay
+    W[k] = Math.exp(-XI * ((asOf - m.t) / DAY_MS) / 365);
+    T[hi].n++;
+    T[ai].n++;
+  }
+
+  const nT = T.length;
+  if (nT < 4) return null;
+
+  let baseRate = 1.15;
+  let adv = 1.25;
+
+  const sA = new Float64Array(nT);
+  const cA = new Float64Array(nT);
+  const sD = new Float64Array(nT);
+  const cD = new Float64Array(nT);
+
+  // Iterative Poisson MLE with non-swapped denominators + shrinkage toward 1.0
+  for (let it = 0; it < ITER; it++) {
+    sA.fill(0); cA.fill(0); sD.fill(0); cD.fill(0);
+
+    for (let k = 0; k < nM; k++) {
+      const hi = H[k], ai = A[k], w = W[k];
+      sA[hi] += w * HG[k];
+      cA[hi] += w * baseRate * adv * T[ai].d;
+
+      sA[ai] += w * AG[k];
+      cA[ai] += w * baseRate * T[hi].d;
+
+      sD[hi] += w * AG[k];
+      cD[hi] += w * baseRate * T[ai].a;
+
+      sD[ai] += w * HG[k];
+      cD[ai] += w * baseRate * adv * T[hi].a;
+    }
+
+    let sumA = 0, sumD = 0;
+    for (let i = 0; i < nT; i++) {
+      T[i].a = Math.min(3.0, Math.max(0.3, (sA[i] + SHRINK) / (cA[i] + SHRINK)));
+      T[i].d = Math.min(3.0, Math.max(0.3, (sD[i] + SHRINK) / (cD[i] + SHRINK)));
+      sumA += T[i].a;
+      sumD += T[i].d;
+    }
+
+    const meanA = sumA / nT;
+    const meanD = sumD / nT;
+    for (let i = 0; i < nT; i++) {
+      T[i].a /= meanA;
+      T[i].d /= meanD;
+    }
+
+    let numB = 0, denB = 0;
+    for (let k = 0; k < nM; k++) {
+      const w = W[k];
+      numB += w * AG[k];
+      denB += w * T[A[k]].a * T[H[k]].d;
+    }
+    if (denB > 1e-6) baseRate = Math.min(2.5, Math.max(0.5, numB / denB));
+
+    let numH = 0, denH = 0;
+    for (let k = 0; k < nM; k++) {
+      const w = W[k];
+      numH += w * HG[k];
+      denH += w * baseRate * T[H[k]].a * T[A[k]].d;
+    }
+    if (denH > 1e-6) adv = Math.min(1.8, Math.max(1.0, numH / denH));
+  }
+
+  // Dixon-Coles rho grid search (-0.16 to 0.00 step 0.02)
+  let bestRho = -0.06;
+  let bestLL = -Infinity;
+  for (let ri = -8; ri <= 0; ri++) {
+    const r = ri * 0.02;
+    let ll = 0;
+    let valid = true;
+    for (let k = 0; k < nM; k++) {
+      const lam = baseRate * adv * T[H[k]].a * T[A[k]].d;
+      const mu = baseRate * T[A[k]].a * T[H[k]].d;
+      const tau = dcTau(HG[k], AG[k], lam, mu, r);
+      if (tau <= 1e-9) { valid = false; break; }
+      ll += W[k] * (HG[k] * Math.log(lam) - lam + AG[k] * Math.log(mu) - mu + Math.log(tau));
+    }
+    if (valid && ll > bestLL) {
+      bestLL = ll;
+      bestRho = r;
+    }
+  }
+
+  // Chronological Elo
+  const elo = {};
+  for (let k = 0; k < nM; k++) {
+    const m = use[k];
+    const eh = elo[m.h.id] ?? 1500;
+    const ea = elo[m.a.id] ?? 1500;
+    const expH = 1 / (1 + Math.pow(10, (ea - eh - HOME) / 400));
+    const scH = m.hs > m.as ? 1 : m.hs < m.as ? 0 : 0.5;
+    elo[m.h.id] = eh + ELOK * (scH - expH);
+    elo[m.a.id] = ea + ELOK * ((1 - scH) - (1 - expH));
+  }
+
+  const teamStats = new Map();
+  for (let i = 0; i < nT; i++) {
+    teamStats.set(idxToId[i], T[i]);
+  }
+
+  return { T: teamStats, adv, baseRate, rho: bestRho, elo };
+}
+
+function predict(f, hid, aid) {
+  if (!f || !f.T.has(hid) || !f.T.has(aid)) return null;
+  const th = f.T.get(hid);
+  const ta = f.T.get(aid);
+  if (th.n < MINP || ta.n < MINP) return null;
+
+  const lam = f.baseRate * f.adv * th.a * ta.d;
+  const mu = f.baseRate * ta.a * th.d;
+
+  const eLam = Math.exp(-lam);
+  const eMu = Math.exp(-mu);
+  const pH_arr = new Float64Array(MAXG + 1);
+  const pA_arr = new Float64Array(MAXG + 1);
+  for (let g = 0; g <= MAXG; g++) {
+    pH_arr[g] = eLam * Math.pow(lam, g) / FACT[g];
+    pA_arr[g] = eMu * Math.pow(mu, g) / FACT[g];
+  }
+
+  let tot = 0;
+  const mat = [];
+  for (let x = 0; x <= MAXG; x++) {
+    mat[x] = new Float64Array(MAXG + 1);
+    for (let y = 0; y <= MAXG; y++) {
+      const p = Math.max(0, pH_arr[x] * pA_arr[y] * dcTau(x, y, lam, mu, f.rho));
+      mat[x][y] = p;
+      tot += p;
+    }
+  }
+  if (tot <= 0) return null;
+
+  let H = 0, D = 0, A = 0, o25 = 0, btts = 0;
+  const cs = [];
+  for (let x = 0; x <= MAXG; x++) {
+    for (let y = 0; y <= MAXG; y++) {
+      const p = mat[x][y] / tot;
+      if (x > y) H += p;
+      else if (x < y) A += p;
+      else D += p;
+      if (x + y > 2.5) o25 += p;
+      if (x > 0 && y > 0) btts += p;
+      cs.push([x, y, p]);
+    }
+  }
+  cs.sort((u, v) => v[2] - u[2]);
+
+  // Blend 1X2 with Elo using dynamic draw rate from Poisson
+  const eh = f.elo[hid] ?? 1500;
+  const ea = f.elo[aid] ?? 1500;
+  const ex = 1 / (1 + Math.pow(10, (ea - eh - HOME) / 400));
+  const eD = D;
+  const eH = ex * (1 - eD);
+  const eA = (1 - ex) * (1 - eD);
+
+  const bH = BLEND * H + (1 - BLEND) * eH;
+  const bD = BLEND * D + (1 - BLEND) * eD;
+  const bA = BLEND * A + (1 - BLEND) * eA;
+  const sum = bH + bD + bA;
+
+  return { h: bH / sum, d: bD / sum, a: bA / sum, o25, btts, cs: cs.slice(0, 5), lam, mu };
+}
+
+function fairOdd(p) {
+  return p > 0.005 ? (1 / p).toFixed(2) : "—";
+}
+
+/* ==========================================================================
+   5. CLOSING ODDS MATCHER (FOOTBALL-DATA.CO.UK -> ESPN FIXTURES)
+   ========================================================================== */
+function normName(name) {
+  return String(name || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\b(fc|cf|sc|afc|ac|as|fk|sk|bk|ik|if|sv|vfb|tsg|rb|ud|cd|rcd|ca|real|club|sporting|athletic|united|city|albion|wanderers|rovers|hotspur)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function namesMatch(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.includes(b) || b.includes(a)) return true;
+  const ta = a.split(" ").filter(w => w.length > 2);
+  const tb = b.split(" ").filter(w => w.length > 2);
+  if (!ta.length || !tb.length) return false;
+  const overlap = ta.filter(w => tb.includes(w)).length;
+  return overlap >= Math.min(ta.length, tb.length);
+}
+
+function parseOddDate(str) {
+  if (!str) return NaN;
+  const s = String(str).trim();
+  // DD/MM/YYYY or DD/MM/YY
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (m) {
+    let yr = parseInt(m[3], 10);
+    if (yr < 100) yr += 2000;
+    return Date.UTC(yr, parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+  }
+  return Date.parse(s);
+}
+
+function buildOddsIndex(oddsArr) {
+  return (oddsArr || []).map(o => ({
+    t: parseOddDate(o.d),
+    h: normName(o.h),
+    a: normName(o.a),
+    oH: Number(o.oH) || 0,
+    oD: Number(o.oD) || 0,
+    oA: Number(o.oA) || 0,
+    oO25: Number(o.oO25) || 0
+  })).filter(o => Number.isFinite(o.t) && o.oH > 1 && o.oD > 1 && o.oA > 1);
+}
+
+function findClosingOdds(oddsIndex, match) {
+  if (!oddsIndex.length) return null;
+  const mh = normName(match.h.n);
+  const ma = normName(match.a.n);
+  for (let i = 0; i < oddsIndex.length; i++) {
+    const o = oddsIndex[i];
+    if (Math.abs(o.t - match.t) <= 3 * DAY_MS && namesMatch(o.h, mh) && namesMatch(o.a, ma)) {
+      return o;
+    }
+  }
+  return null;
+}
+
+/* ==========================================================================
+   6. FIXTURES TAB & INLINE +EV / QUARTER-KELLY CHECK
+   ========================================================================== */
+function renderFixtureCard(m, p) {
+  const dt = new Date(m.t).toLocaleString(undefined, {
+    weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+
+  if (!p) {
+    return `<div class="card">
+      <div class="mt">
+        <div><div class="tm">${esc(m.h.n)} v ${esc(m.a.n)}</div><div class="when">${dt}</div></div>
+      </div>
+      <div class="err">Unrated — fewer than ${MINP} prior matches in 400-day window for at least one team.</div>
+    </div>`;
+  }
+
+  const H = Math.round(p.h * 100);
+  const D = Math.round(p.d * 100);
+  const A = Math.max(0, 100 - H - D);
+  const probsAttr = esc(JSON.stringify({ H: p.h, D: p.d, A: p.a, O25: p.o25, BTTS: p.btts }));
+
+  return `<div class="card" data-probs="${probsAttr}">
+    <div class="mt">
+      <div>
+        <div class="tm">${esc(m.h.n)} v ${esc(m.a.n)}</div>
+        <div class="when">${dt}${m.done ? ` · Final ${m.hs}-${m.as}` : ""}</div>
+      </div>
+      <span class="xg-pill">xG ${p.lam.toFixed(2)} – ${p.mu.toFixed(2)}</span>
+    </div>
+    <div class="bar">
+      <i style="width:${H}%;background:var(--acc)"></i>
+      <i style="width:${D}%;background:var(--dim)"></i>
+      <i style="width:${A}%;background:var(--bad)"></i>
+    </div>
+    <div class="probs-grid">
+      <div class="pbox"><span class="pl">Home (1)</span><span class="pv">${(p.h * 100).toFixed(1)}%</span><span class="po">@${fairOdd(p.h)}</span></div>
+      <div class="pbox"><span class="pl">Draw (X)</span><span class="pv">${(p.d * 100).toFixed(1)}%</span><span class="po">@${fairOdd(p.d)}</span></div>
+      <div class="pbox"><span class="pl">Away (2)</span><span class="pv">${(p.a * 100).toFixed(1)}%</span><span class="po">@${fairOdd(p.a)}</span></div>
+      <div class="pbox"><span class="pl">Over 2.5</span><span class="pv">${(p.o25 * 100).toFixed(1)}%</span><span class="po">@${fairOdd(p.o25)}</span></div>
+      <div class="pbox"><span class="pl">BTTS</span><span class="pv">${(p.btts * 100).toFixed(1)}%</span><span class="po">@${fairOdd(p.btts)}</span></div>
+    </div>
+    <div class="cs">
+      <span>Top scores:</span>
+      ${p.cs.map(([x, y, v]) => `<span class="cs-chip"><b>${x}-${y}</b>${(v * 100).toFixed(1)}%</span>`).join("")}
+    </div>
+    <details class="ev-details">
+      <summary>▸ +EV &amp; Quarter-Kelly Check (Superbet / Betano)</summary>
+      <div class="ev-body">
+        <select class="ev-mkt">
+          <option value="H">Home (1)</option>
+          <option value="D">Draw (X)</option>
+          <option value="A">Away (2)</option>
+          <option value="O25">Over 2.5</option>
+          <option value="BTTS">BTTS</option>
+        </select>
+        <input type="number" class="ev-odd" step="0.01" min="1.01" placeholder="Book odd">
+        <span class="ev-out"><span class="tag">Enter odd</span></span>
+      </div>
+    </details>
+  </div>`;
+}
+
+$("#fxOut").addEventListener("input", updateCardEV);
+$("#fxOut").addEventListener("change", updateCardEV);
+
+function updateCardEV(e) {
+  const card = e.target.closest(".card[data-probs]");
+  if (!card) return;
+  const probs = JSON.parse(card.dataset.probs);
+  const mkt = card.querySelector(".ev-mkt").value;
+  const odd = parseFloat(card.querySelector(".ev-odd").value);
+  const out = card.querySelector(".ev-out");
+
+  if (!Number.isFinite(odd) || odd <= 1.0) {
+    out.innerHTML = `<span class="tag">Enter odd</span>`;
+    return;
+  }
+  const p = probs[mkt];
+  const edge = (p * odd - 1) * 100;
+  const fullKelly = (p * odd - 1) / (odd - 1);
+  const qKelly = edge > 0 ? Math.min(5, Math.max(0, fullKelly * 25)) : 0;
+  const sign = edge >= 0 ? "+" : "";
+  const isVal = edge > 0;
+  out.innerHTML = `<span>Edge ${sign}${edge.toFixed(1)}%</span><span>¼-Kelly ${qKelly.toFixed(2)}%</span><span class="tag ${isVal ? "ev" : "bad"}">${isVal ? "VALUE" : "NO VALUE"}</span>`;
+}
+
+function renderFixtures() {
+  const out = $("#fxOut");
+  if (!store.loaded) {
+    out.innerHTML = "";
+    return;
+  }
+  const lg = $("#fxL").value;
+  const aVal = $("#fxA").value;
+  const bVal = $("#fxB").value;
+  if (!lg || !aVal || !bVal) return;
+
+  const fromMs = Date.parse(aVal + "T00:00:00Z");
+  const toMs = Date.parse(bVal + "T23:59:59Z");
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs > toMs) {
+    showToast("Invalid date range");
+    return;
+  }
+
+  const matches = store.leagues[lg] || [];
+  const fixtures = matches.filter(m => m.t >= fromMs && m.t <= toMs);
+  if (!fixtures.length) {
+    out.innerHTML = `<div class="empty">No fixtures found for ${esc(store.meta[lg] || lg)} in that date range.</div>`;
+    return;
+  }
+
+  const asOf = Math.max(Date.now(), fromMs);
+  const model = fit(matches, asOf, 400);
+  out.innerHTML = fixtures.map(m => renderFixtureCard(m, predict(model, m.h.id, m.a.id))).join("");
+}
+
+/* ==========================================================================
+   7. AUDITABLE BLIND BACKTEST TAB (REAL CLOSING-ODDS ROI + LAST-5 AUDIT)
+   ========================================================================== */
+function rps(probs, outcome) {
+  const o = [outcome === 0 ? 1 : 0, outcome === 1 ? 1 : 0, outcome === 2 ? 1 : 0];
+  let sum = 0, cum = 0;
+  for (let i = 0; i < 3; i++) {
+    cum += probs[i] - o[i];
+    sum += cum * cum;
+  }
+  return sum / 2;
+}
+
+function getLast5Before(matches, teamId, beforeMs) {
+  const res = [];
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const m = matches[i];
+    if (!m.done || m.t >= beforeMs) continue;
+    if (m.h.id === teamId) {
+      res.push({ d: isoDate(m.t), opp: m.a.n, score: `${m.hs}-${m.as}`, loc: "H" });
+    } else if (m.a.id === teamId) {
+      res.push({ d: isoDate(m.t), opp: m.h.n, score: `${m.as}-${m.hs}`, loc: "A" });
+    }
+    if (res.length === 5) break;
+  }
+  return res;
+}
+
+async function runBacktest() {
+  if (!store.loaded) {
+    showToast("Load data.json first");
+    return;
+  }
+  const lg = $("#btL").value;
+  const aVal = $("#btA").value;
+  const bVal = $("#btB").value;
+  const winDays = Math.max(60, parseInt($("#btW").value, 10) || 400);
+  const fairThr = (parseFloat($("#btT").value) || 55) / 100;
+  const minEdge = (parseFloat($("#btE").value) || 5) / 100;
+
+  const fromMs = Date.parse(aVal + "T00:00:00Z");
+  const toMs = Date.parse(bVal + "T23:59:59Z");
+  if (!lg || !Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs > toMs) {
+    showToast("Invalid date range");
+    return;
+  }
+
+  const allHist = store.leagues[lg] || [];
+  const targets = allHist.filter(m => m.done && m.t >= fromMs && m.t <= toMs);
+  const out = $("#btOut");
+  out.innerHTML = "";
+
+  if (!targets.length) {
+    out.innerHTML = `<div class="empty">No completed matches found in that date range.</div>`;
+    return;
+  }
+
+  const oddsIndex = buildOddsIndex(store.odds[lg]);
+  $("#btGo").disabled = true;
+  const signal = btLoader.start(`Fitting blind backtest: 0/${targets.length} matches...`);
+
+  try {
+    let rated = 0, hits1x2 = 0, hitsO25 = 0, hitsBtts = 0;
+    let ll = 0, brier = 0, rpsSum = 0;
+    let fairStaked = 0, fairProfit = 0;
+    let realStaked = 0, realProfit = 0, oddsMatched = 0;
+    const bins = Array.from({ length: 10 }, () => ({ n: 0, hit: 0 }));
+    const rows = [];
+
+    // Share one blind fit per unique kickoff timestamp
+    const fitCache = new Map();
+
+    for (let i = 0; i < targets.length; i++) {
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+      const m = targets[i];
+
+      if (i % 4 === 0 || i === targets.length - 1) {
+        const pct = ((i + 1) / targets.length) * 100;
+        btLoader.update(pct, `Fitting blind backtest: ${i + 1}/${targets.length} matches...`);
+        await sleep(0);
+      }
+
+      let f;
+      if (fitCache.has(m.t)) {
+        f = fitCache.get(m.t);
+      } else {
+        f = fit(allHist, m.t, winDays);
+        fitCache.set(m.t, f);
+      }
+
+      const p = predict(f, m.h.id, m.a.id);
+      if (!p) continue;
+
+      const oc = m.hs > m.as ? 0 : m.hs === m.as ? 1 : 2;
+      const pr = [p.h, p.d, p.a];
+      const pick = pr.indexOf(Math.max(...pr));
+      const pickProb = pr[pick];
+      const isHit = pick === oc;
+
+      rated++;
+      if (isHit) hits1x2++;
+      if ((p.o25 >= 0.5) === (m.hs + m.as > 2.5)) hitsO25++;
+      if ((p.btts >= 0.5) === (m.hs > 0 && m.as > 0)) hitsBtts++;
+
+      ll += -Math.log(Math.max(1e-9, pr[oc]));
+      brier += pr.reduce((s, v, j) => s + Math.pow(v - (j === oc ? 1 : 0), 2), 0);
+      rpsSum += rps(pr, oc);
+
+      const bin = Math.min(9, Math.floor(pickProb * 10));
+      bins[bin].n++;
+      if (isHit) bins[bin].hit++;
+
+      // Fair-Odds Calibration ROI
+      if (pickProb >= fairThr) {
+        fairStaked++;
+        fairProfit += isHit ? (1 / pickProb) - 1 : -1;
+      }
+
+      // Real Closing-Odds ROI (best +EV 1X2 outcome >= minEdge)
+      const co = findClosingOdds(oddsIndex, m);
+      let closingOddDisplay = null;
+      if (co) {
+        oddsMatched++;
+        const coArr = [co.oH, co.oD, co.oA];
+        closingOddDisplay = coArr[pick];
+        let bestIdx = -1, bestEv = minEdge;
+        for (let j = 0; j < 3; j++) {
+          const ev = pr[j] * coArr[j] - 1;
+          if (ev >= bestEv) {
+            bestEv = ev;
+            bestIdx = j;
+          }
+        }
+        if (bestIdx !== -1) {
+          realStaked++;
+          realProfit += (bestIdx === oc) ? (coArr[bestIdx] - 1) : -1;
+        }
+      }
+
+      rows.push({ m, p, pick, pickProb, isHit, closingOdd: closingOddDisplay });
+    }
+
+    if (!rated) {
+      out.innerHTML = `<div class="empty">No matches had at least ${MINP} prior matches per team to be rated.</div>`;
+      return;
+    }
+
+    const calRows = bins
+      .map((b, i) => b.n ? `<tr><td class="mono">${i * 10}–${i * 10 + 10}%</td><td class="mono">${b.n}</td><td class="mono">${(b.hit / b.n * 100).toFixed(1)}%</td></tr>` : "")
+      .join("");
+
+    const recentSlice = rows.slice(-60).reverse();
+    const recentRows = recentSlice.map((r, idx) => {
+      const hLast5 = getLast5Before(allHist, r.m.h.id, r.m.t);
+      const aLast5 = getLast5Before(allHist, r.m.a.id, r.m.t);
+
+      const fmtList = list => list.length
+        ? list.map(g => `<div class="audit-item"><span>${g.d} (${g.loc}) vs ${esc(g.opp)}</span><b>${g.score}</b></div>`).join("")
+        : `<div class="audit-item">No prior matches</div>`;
+
+      return `
+        <tr class="bt-row" data-audit="aud_${idx}">
+          <td>▸ ${esc(r.m.h.n)} v ${esc(r.m.a.n)}</td>
+          <td class="mono">${r.m.hs}-${r.m.as}</td>
+          <td class="mono">${["H", "D", "A"][r.pick]} (${(r.pickProb * 100).toFixed(0)}%)</td>
+          <td class="mono">${r.closingOdd ? "@" + r.closingOdd.toFixed(2) : "—"}</td>
+          <td class="${r.isHit ? "hit" : "miss"}">${r.isHit ? "WIN" : "LOSS"}</td>
+        </tr>
+        <tr class="audit-row" id="aud_${idx}" hidden>
+          <td colspan="5">
+            <div class="audit-box">
+              <div class="audit-col">
+                <h4>${esc(r.m.h.n)} — Last 5 Before Kickoff</h4>
+                <div class="audit-list">${fmtList(hLast5)}</div>
+              </div>
+              <div class="audit-col">
+                <h4>${esc(r.m.a.n)} — Last 5 Before Kickoff</h4>
+                <div class="audit-list">${fmtList(aLast5)}</div>
+              </div>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    const fairRoiStr = fairStaked ? `${fairProfit >= 0 ? "+" : ""}${((fairProfit / fairStaked) * 100).toFixed(1)}%` : "—";
+    const realRoiStr = realStaked ? `${realProfit >= 0 ? "+" : ""}${((realProfit / realStaked) * 100).toFixed(1)}%` : "—";
+
+    out.innerHTML = `
+      <div class="grid">
+        <div class="kv"><div>Rated</div><div>${rated}</div></div>
+        <div class="kv"><div>1X2 Hit Rate</div><div>${(hits1x2 / rated * 100).toFixed(1)}%</div></div>
+        <div class="kv"><div>Log Loss</div><div>${(ll / rated).toFixed(3)}</div></div>
+        <div class="kv"><div>Brier</div><div>${(brier / rated).toFixed(3)}</div></div>
+        <div class="kv"><div>RPS</div><div>${(rpsSum / rated).toFixed(3)}</div></div>
+        <div class="kv"><div>O2.5 Hit %</div><div>${(hitsO25 / rated * 100).toFixed(1)}%</div></div>
+        <div class="kv"><div>BTTS Hit %</div><div>${(hitsBtts / rated * 100).toFixed(1)}%</div></div>
+        <div class="kv">
+          <div>Closing-Odds ROI (+${Math.round(minEdge * 100)}% EV)</div>
+          <div style="color:${realStaked ? (realProfit >= 0 ? "var(--acc)" : "var(--bad)") : "var(--dim)"}">${realRoiStr}</div>
+        </div>
+        <div class="kv">
+          <div>Fair-Odds ROI (@${Math.round(fairThr * 100)}%)</div>
+          <div style="color:${fairStaked ? (fairProfit >= 0 ? "var(--acc)" : "var(--bad)") : "var(--dim)"}">${fairRoiStr}</div>
+        </div>
+      </div>
+      <p class="note">Closing odds matched: <b>${oddsMatched}/${rated}</b> (${realStaked} +EV bets staked, ${realProfit >= 0 ? "+" : ""}${realProfit.toFixed(2)}u). Unique blind fits: <b>${fitCache.size}</b>.</p>
+      <div class="card">
+        <strong>Calibration (10% Buckets)</strong>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Predicted %</th><th>N</th><th>Actual %</th></tr></thead>
+            <tbody>${calRows}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <strong>Auditable Recent Matches (Tap any row for pre-match Last 5)</strong>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Match</th><th>Score</th><th>Pick</th><th>Close Odd</th><th>Result</th></tr></thead>
+            <tbody>${recentRows}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    if (err.name === "AbortError") {
+      out.innerHTML = `<div class="empty">Backtest cancelled.</div>`;
+      showToast("Cancelled");
+    } else {
+      out.innerHTML = `<div class="empty">Backtest error: ${esc(err.message)}</div>`;
+    }
+  } finally {
+    btLoader.stop();
+    $("#btGo").disabled = false;
+  }
+}
+
+// Delegated click handler to expand/collapse auditable pre-match Last 5 rows
+$("#btOut").addEventListener("click", e => {
+  const row = e.target.closest("tr.bt-row");
+  if (!row) return;
+  const target = document.getElementById(row.dataset.audit);
+  if (target) target.hidden = !target.hidden;
+});
+
+/* ==========================================================================
+   8. DATA TAB SUMMARY
+   ========================================================================== */
+function renderDataTab() {
+  const slugs = Object.keys(store.leagues).sort((a, b) =>
+    (store.meta[a] || a).localeCompare(store.meta[b] || b)
+  );
+  let totalMatches = 0;
+  let totalOdds = 0;
+  const rows = [];
+
+  for (const slug of slugs) {
+    const ms = store.leagues[slug] || [];
+    const doneCount = ms.filter(m => m.done).length;
+    const oddCount = (store.odds[slug] || []).length;
+    totalMatches += ms.length;
+    totalOdds += oddCount;
+    const range = ms.length ? `${isoDate(ms[0].t)} → ${isoDate(ms[ms.length - 1].t)}` : "—";
+    rows.push(`<tr>
+      <td>${esc(store.meta[slug] || slug)}</td>
+      <td class="mono">${ms.length}</td>
+      <td class="mono">${doneCount}</td>
+      <td class="mono">${oddCount}</td>
+      <td class="mono">${range}</td>
+    </tr>`);
+  }
+
+  $("#dUpdated").textContent = store.updated ? new Date(store.updated).toLocaleString() : "—";
+  $("#dLeagues").textContent = slugs.length;
+  $("#dMatches").textContent = totalMatches;
+  $("#dOdds").textContent = totalOdds;
+
+  $("#dTable").innerHTML = rows.length
+    ? `<table><thead><tr><th>League</th><th>Matches</th><th>Completed</th><th>Odds</th><th>Date Range</th></tr></thead><tbody>${rows.join("")}</tbody></table>`
+    : `<div class="empty" style="margin-top:8px">No data loaded yet.</div>`;
+}
+
+/* ==========================================================================
+   9. BOOT & EVENT BINDINGS
+   ========================================================================== */
+function boot() {
+  const now = Date.now();
+  $("#fxA").value = isoDate(now);
+  $("#fxB").value = isoDate(now + 14 * DAY_MS);
+  $("#btA").value = isoDate(now - 90 * DAY_MS);
+  $("#btB").value = isoDate(now);
+
+  document.querySelectorAll("nav [data-tab]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("nav [data-tab]").forEach(b => b.classList.toggle("on", b === btn));
+      document.querySelectorAll("main > section").forEach(sec => sec.classList.toggle("on", sec.id === btn.dataset.tab));
+    });
+  });
+
+  $("#fxGo").addEventListener("click", renderFixtures);
+  $("#fxL").addEventListener("change", renderFixtures);
+  $("#btGo").addEventListener("click", runBacktest);
+
+  $("#hdrReload").addEventListener("click", () => loadDataJson(true));
+  $("#dReload").addEventListener("click", () => loadDataJson(true));
+  $("#setupReload").addEventListener("click", () => loadDataJson(true));
+
+  // Initial load of ./data.json
+  loadDataJson(false);
+}
+
+boot();
+</script>
+</body>
+</html>
