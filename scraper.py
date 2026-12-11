@@ -3,19 +3,17 @@ import io
 import json
 import os
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 
 ESPN_LEAGUES = {
-    # Top 5 & UEFA
     "eng.1": "Premier League", "esp.1": "La Liga", "ita.1": "Serie A",
     "ger.1": "Bundesliga", "fra.1": "Ligue 1",
     "uefa.champions": "Champions League", "uefa.europa": "Europa League",
-    # 2nd Divisions
     "eng.2": "Championship", "ita.2": "Italy Serie B", "ger.2": "2. Bundesliga",
     "esp.2": "La Liga 2", "fra.2": "Ligue 2", "ned.2": "Eerste Divisie",
-    # Mid-tier & Nordic / Eastern Europe
     "rou.1": "Romania SuperLiga", "ned.1": "Eredivisie", "bel.1": "Belgium Pro League",
     "por.1": "Primeira Liga", "nor.1": "Norway Eliteserien", "fin.1": "Finland Veikkausliiga",
     "swe.1": "Sweden Allsvenskan", "den.1": "Denmark Superliga", "pol.1": "Poland Ekstraklasa",
@@ -23,7 +21,6 @@ ESPN_LEAGUES = {
     "sui.1": "Switzerland Super League", "sco.1": "Scotland Premiership", "usa.1": "MLS"
 }
 
-# Football-Data.co.uk main seasonal CSVs (mmz4281/{season}/{code}.csv)
 FD_MAIN = {
     "eng.1": "E0", "eng.2": "E1", "esp.1": "SP1", "esp.2": "SP2",
     "ita.1": "I1", "ita.2": "I2", "ger.1": "D1", "ger.2": "D2",
@@ -31,18 +28,14 @@ FD_MAIN = {
     "por.1": "P1", "tur.1": "T1", "gre.1": "G1", "sco.1": "SC0"
 }
 
-# Football-Data.co.uk extra cumulative CSVs (new/{code}.csv)
 FD_EXTRA = {
     "rou.1": "ROU", "nor.1": "NOR", "fin.1": "FIN", "swe.1": "SWE",
     "den.1": "DNK", "pol.1": "POL", "aut.1": "AUT", "sui.1": "SWZ"
 }
 
-# Optional: Ultra-obscure leagues via API-Football free tier (100 req/day)
-# Format: "custom_slug": (api_football_league_id, "Display Name")
 APIFOOTBALL_LEAGUES = {
     "alb.1": (310, "Albania Superliga"),
     "rou.2": (284, "Romania Liga 2"),
-    # Add any of 1,100+ leagues here (e.g. Kosovo, Cyprus, Norway 2, etc.)
 }
 
 def fetch_text(url, extra_headers=None, timeout=20):
@@ -53,13 +46,21 @@ def fetch_text(url, extra_headers=None, timeout=20):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read().decode("utf-8", errors="replace")
 
-def scrape_espn(league, start_dt, end_dt):
+def month_list(start_dt, end_dt):
+    months = []
+    y, m = start_dt.year, start_dt.month
+    while (y, m) <= (end_dt.year, end_dt.month):
+        months.append(f"{y}{m:02d}")
+        m += 1
+        if m > 12:
+            m = 1
+            y += 1
+    return months
+
+def scrape_espn(league, months):
     matches = {}
-    cur = start_dt
-    while cur <= end_dt:
-        chunk_end = min(end_dt, cur + timedelta(days=89))
-        d1, d2 = cur.strftime("%Y%m%d"), chunk_end.strftime("%Y%m%d")
-        url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{league}/scoreboard?dates={d1}-{d2}&limit=1000"
+    for ym in months:
+        url = f"https://site.web.api.espn.com/apis/site/v2/sports/soccer/{league}/scoreboard?dates={ym}&limit=200"
         try:
             data = json.loads(fetch_text(url))
             for ev in data.get("events", []):
@@ -84,8 +85,7 @@ def scrape_espn(league, start_dt, end_dt):
                     "hs": hs, "as": as_, "done": done
                 }
         except Exception as e:
-            print(f"[ESPN] {league} {d1}-{d2} skipped: {e}")
-        cur = chunk_end + timedelta(days=1)
+            print(f"[ESPN] {league} {ym} skipped: {e}")
     return sorted(matches.values(), key=lambda m: m["t"])
 
 def scrape_fd_main(code):
@@ -124,8 +124,8 @@ def scrape_fd_extra(code):
                 "oA": float(r.get("PSA") or r.get("AvgA") or 0),
                 "oO25": 0.0,
             })
-    except Exception as e:
-        print(f"[FD-EXTRA] {code} skipped: {e}")
+    except Exception:
+        pass
     return rows
 
 def scrape_apifootball(league_id, api_key):
@@ -149,21 +149,25 @@ def scrape_apifootball(league_id, api_key):
             print(f"[API-FB] {league_id}/{season} skipped: {e}")
     return sorted(matches.values(), key=lambda m: m["t"])
 
+def process_league(args):
+    lg, months = args
+    ms = scrape_espn(lg, months)
+    odds = scrape_fd_main(FD_MAIN[lg]) if lg in FD_MAIN else (scrape_fd_extra(FD_EXTRA[lg]) if lg in FD_EXTRA else [])
+    print(f"[ESPN] {lg}: {len(ms)} matches, {len(odds)} odds")
+    return lg, ms, odds
+
 def main():
     now = datetime.now(timezone.utc)
-    start_dt = now - timedelta(days=420)
-    end_dt = now + timedelta(days=21)
+    months = month_list(now - timedelta(days=420), now + timedelta(days=35))
     api_key = os.environ.get("APIFOOTBALL_KEY", "").strip()
 
     out = {"updated": now.isoformat(), "meta": dict(ESPN_LEAGUES), "leagues": {}, "odds": {}}
 
-    for lg in ESPN_LEAGUES:
-        out["leagues"][lg] = scrape_espn(lg, start_dt, end_dt)
-        print(f"[ESPN] {lg}: {len(out['leagues'][lg])} matches")
-        if lg in FD_MAIN:
-            out["odds"][lg] = scrape_fd_main(FD_MAIN[lg])
-        elif lg in FD_EXTRA:
-            out["odds"][lg] = scrape_fd_extra(FD_EXTRA[lg])
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for lg, ms, odds in ex.map(process_league, [(lg, months) for lg in ESPN_LEAGUES]):
+            out["leagues"][lg] = ms
+            if odds:
+                out["odds"][lg] = odds
 
     if api_key:
         for slug, (lid, name) in APIFOOTBALL_LEAGUES.items():
